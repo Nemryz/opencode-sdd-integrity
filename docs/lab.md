@@ -162,6 +162,14 @@ A session keeps verifiable checkpoint history for one sandbox under `.opencode/l
 
 `latestRunIndexEntry` returns the newest run from `runs/index.json` without reading any summary, and `formatRunIndexEntry` prints a compact summary of the index record, so `status` shows the latest run without loading the full payload. The heavy paths still read everything they need: `compare`, `baseline` and `run` use `latestRunSummary` and `readRunSummary`, and staleness detection reads run summaries through `readRunSummaryFresh` to see what is actually on disk right now.
 
+## Context budget
+
+`tools/lab/core/budget.ts` measures every lab result before it reaches the agent. `measureContextCost` counts the chars and UTF-8 bytes of the output and estimates tokens with the common four characters per token rule, then splits the output on blank lines and names the largest section as the main contributor.
+
+The cap lives in `.opencode/lab/policy.json` as `contextTokenBudget`, defaults to `DEFAULT_CONTEXT_TOKEN_BUDGET` and accepts only positive integers, so a zero, a negative number, a fraction or a string falls back to the default. Every command returns its measurement in `metadata.contextBudget`, and `status` keeps the known `latestRunId` fields next to it, so a caller can see the cost of what it just received.
+
+When a result would exceed the cap, the command refuses instead of truncating and returns `Lab Context Budget Exceeded` with the estimated tokens, the chars and bytes, the configured limit, the largest contributor and the policy file to edit. Nothing is trimmed silently, so a budget breach stays visible and the caller decides whether to raise the cap or narrow the command.
+
 ## Manual red team in a disposable VM
 
 The safe attack corpus under `tools/test/corpus` runs everywhere, but the deep manual block stays parked until a disposable virtual machine is available. That block runs escaped attempts against every provider, forges checkpoints and chronology files, replays resumes over tampered state and stresses the registry and audit files under hostile writes. Nothing in it targets third party infrastructure, and nothing in it runs on the day to day host, so the kit keeps shipping while the drill waits for a machine that can be thrown away afterwards.

@@ -2,6 +2,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { labPaths } from "./home"
 import { appendLabAudit } from "./audit"
+import { DEFAULT_CONTEXT_TOKEN_BUDGET } from "./budget"
 import type { SandboxNetworkPolicy, SandboxSecretsPolicy } from "./types"
 import { isSandboxNetworkPolicy, isSandboxSecretsPolicy } from "./types"
 
@@ -16,6 +17,7 @@ export interface LabPolicy {
   secretsAllow: string[]
   offline: boolean
   registries: string[]
+  contextTokenBudget: number
 }
 
 function policyFile(projectRoot: string): string {
@@ -31,8 +33,8 @@ function stringList(raw: unknown): string[] {
   return raw as string[]
 }
 
-function defaults(): { network: SandboxNetworkPolicy; networkAllow: string[]; secrets: SandboxSecretsPolicy; secretsAllow: string[]; offline: boolean; registries: string[] } {
-  return { network: "none", networkAllow: [], secrets: "none", secretsAllow: [], offline: false, registries: [] }
+function defaults(): { network: SandboxNetworkPolicy; networkAllow: string[]; secrets: SandboxSecretsPolicy; secretsAllow: string[]; offline: boolean; registries: string[]; contextTokenBudget: number } {
+  return { network: "none", networkAllow: [], secrets: "none", secretsAllow: [], offline: false, registries: [], contextTokenBudget: DEFAULT_CONTEXT_TOKEN_BUDGET }
 }
 
 // The kill switch wins before any sandbox is planned, and the environment always beats the policy file.
@@ -51,6 +53,7 @@ export async function readLabPolicy(projectRoot: string): Promise<LabPolicy> {
       secretsAllow?: unknown
       offline?: unknown
       registries?: unknown
+      contextTokenBudget?: unknown
     }
     const disabled = parsed.disabled === true ? true : parsed.disabled === false ? false : false
     const source: "file" | "none" = parsed.disabled === true || parsed.disabled === false ? "file" : "none"
@@ -60,7 +63,11 @@ export async function readLabPolicy(projectRoot: string): Promise<LabPolicy> {
     const secretsAllow = parsed.secretsAllow === undefined ? fallback.secretsAllow : stringList(parsed.secretsAllow)
     const offline = typeof parsed.offline === "boolean" ? parsed.offline : fallback.offline
     const registries = parsed.registries === undefined ? fallback.registries : stringList(parsed.registries)
-    return { disabled, source, network, networkAllow, secrets, secretsAllow, offline, registries }
+    const contextTokenBudget =
+      typeof parsed.contextTokenBudget === "number" && Number.isInteger(parsed.contextTokenBudget) && parsed.contextTokenBudget > 0
+        ? parsed.contextTokenBudget
+        : fallback.contextTokenBudget
+    return { disabled, source, network, networkAllow, secrets, secretsAllow, offline, registries, contextTokenBudget }
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
       return { disabled: false, source: "none", ...fallback }

@@ -1,10 +1,11 @@
-import { tool } from "@opencode-ai/plugin"
+import { tool, type ToolContext, type ToolResult } from "@opencode-ai/plugin"
 import path from "node:path"
 import { getProjectRootWarnings, resolveProjectRoot } from "./shared/types"
 import { selectAdapter, type AdapterChoice } from "./lab/adapters"
 import { collectDiff, formatDiff, promoteDiff, reviewDiff } from "./lab/core/diff"
 import { findGitRoot, statusShort } from "./lab/core/git"
 import { writeJsonAtomic, writeTextAtomic } from "./lab/core/fs"
+import { measureContextCost, formatContextBudgetExceeded } from "./lab/core/budget"
 import {
   listSandboxes,
   latestRunIndexEntry,
@@ -15,7 +16,7 @@ import { formatRunIndexEntry, formatRunSummary } from "./lab/core/report"
 import { createBaseline, compareRunToBaseline, formatComparison, readBaseline, writeBaseline, comparisonMarkdown, comparisonMarkdownPath, comparisonPath } from "./lab/core/baseline"
 import { runLab } from "./lab/core/run"
 import { createSandbox, destroySandbox, formatSandbox, loadSandbox } from "./lab/core/sandbox"
-import { isLabDisabled, setLabDisabled, LAB_DISABLED_ENV } from "./lab/core/policy"
+import { isLabDisabled, labPolicyFile, readLabPolicy, setLabDisabled, LAB_DISABLED_ENV } from "./lab/core/policy"
 import { formatStaleFindings, markStaleEvidenceLight, markStaleEvidence } from "./lab/core/staleness"
 import { pruneSandboxes } from "./lab/core/prune"
 import { pruneSessions } from "./lab/core/session"
@@ -68,7 +69,7 @@ function helpOutput(): string {
   ].join("\n")
 }
 
-export default tool({
+const labTool = tool({
   description: "Create an isolated git worktree, run non-mutation test profiles there, and promote reviewed changes",
   args: {
     subcommand: tool.schema.enum(SUBCOMMANDS).optional().describe("Lab subcommand (default: list)"),
@@ -412,3 +413,44 @@ export default tool({
     }
   },
 })
+
+interface LabToolResult {
+  title: string
+  output: string
+  metadata?: Record<string, unknown>
+}
+
+// Measures the context a command would add and refuses loudly when the configured cap is exceeded.
+async function applyContextBudget(result: ToolResult, context: ToolContext): Promise<LabToolResult> {
+  if (typeof result === "string") return { title: "Test Lab", output: result }
+  const value = result as LabToolResult
+  if (value.metadata && typeof value.metadata.error === "string") return value
+  const resolved = await resolveProjectRoot(context)
+  if (!resolved.root) return value
+  const policy = await readLabPolicy(resolved.root)
+  const cost = measureContextCost(value.output)
+  const contextBudget = {
+    limitTokens: policy.contextTokenBudget,
+    estimatedTokens: cost.estimatedTokens,
+    chars: cost.chars,
+    bytes: cost.bytes,
+    exceeded: cost.estimatedTokens > policy.contextTokenBudget,
+    largestContributor: cost.largest ? { label: cost.largest.label, chars: cost.largest.chars } : null,
+  }
+  if (!contextBudget.exceeded) {
+    return { ...value, metadata: { ...value.metadata, contextBudget } }
+  }
+  return {
+    title: "Lab Context Budget Exceeded",
+    output: formatContextBudgetExceeded(cost, policy.contextTokenBudget, labPolicyFile(resolved.root)),
+    metadata: { ...value.metadata, contextBudget },
+  }
+}
+
+export default {
+  ...labTool,
+  async execute(args: Parameters<typeof labTool.execute>[0], context: ToolContext): Promise<LabToolResult> {
+    const result = await labTool.execute(args, context)
+    return applyContextBudget(result, context)
+  },
+}

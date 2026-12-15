@@ -1,5 +1,6 @@
 export * from "./audit"
 export * from "./baseline"
+export * from "./budget"
 export * from "./cache"
 export * from "./compaction"
 export * from "./crosscheck"
