@@ -60,14 +60,14 @@
     "release:major": "npm run version:major && npm run tag && npm run push"
   },
   "dependencies": {
-    "@opencode-ai/plugin": "1.17.8",
+    "@opencode-ai/plugin": "1.19.6",
     "gray-matter": "^4.0.3",
     "zod": "^4.1.8"
   },
   "devDependencies": {
     "@fast-check/vitest": "^0.4.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@opencode/plugin": "2.0.32",
+    "@opencode/plugin": "2.5.1",
     "@stryker-mutator/core": "^10.0.0",
     "@stryker-mutator/typescript-checker": "^10.0.0",
     "@stryker-mutator/vitest-runner": "^10.0.0",
