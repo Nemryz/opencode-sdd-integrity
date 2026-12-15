@@ -170,6 +170,14 @@ The cap lives in `.opencode/lab/policy.json` as `contextTokenBudget`, defaults t
 
 When a result would exceed the cap, the command refuses instead of truncating and returns `Lab Context Budget Exceeded` with the estimated tokens, the chars and bytes, the configured limit, the largest contributor and the policy file to edit. Nothing is trimmed silently, so a budget breach stays visible and the caller decides whether to raise the cap or narrow the command.
 
+## Analytics
+
+`tools/lab/core/analytics.ts` rebuilds the numbers from disk on every call. It walks the registry, reads every sandbox run directory with `readRunSummaryFresh`, and aggregates duration, failures, flakes, retries, selection averages, task evolution and estimated context cost, where cost is the token estimate of `formatRunSummary` for each run.
+
+Regressions reuse the exact baseline gate. Each run is compared with `compareRunToBaseline` against the baseline stored for its adapter and selection, so the thresholds never diverge from `compare`. Sessions come from the session registry, while resumes and promotions come from the append only audit, which keeps the report honest even when a session sidecar is gone.
+
+`lab analytics [session|run|all]` writes `analytics-<scope>.json` and `analytics-<scope>.md` under `.opencode/lab/reports/analytics` with `writeJsonAtomic` and `writeTextAtomic`, prints a compact summary, and the context budget wrapper measures that summary like any other result. A scope isolates its section and zeroes the other one, so a project with no runs or sessions still produces a full report of zeros.
+
 ## Manual red team in a disposable VM
 
 The safe attack corpus under `tools/test/corpus` runs everywhere, but the deep manual block stays parked until a disposable virtual machine is available. That block runs escaped attempts against every provider, forges checkpoints and chronology files, replays resumes over tampered state and stresses the registry and audit files under hostile writes. Nothing in it targets third party infrastructure, and nothing in it runs on the day to day host, so the kit keeps shipping while the drill waits for a machine that can be thrown away afterwards.

@@ -6,6 +6,7 @@ import { collectDiff, formatDiff, promoteDiff, reviewDiff } from "./lab/core/dif
 import { findGitRoot, statusShort } from "./lab/core/git"
 import { writeJsonAtomic, writeTextAtomic } from "./lab/core/fs"
 import { measureContextCost, formatContextBudgetExceeded } from "./lab/core/budget"
+import { buildAnalytics, writeAnalyticsReport, type LabAnalyticsScope } from "./lab/core/analytics"
 import {
   listSandboxes,
   latestRunIndexEntry,
@@ -23,7 +24,7 @@ import { pruneSessions } from "./lab/core/session"
 import type { LabSandbox, SandboxTrust } from "./lab/core/types"
 import type { ProviderSelection } from "./lab/core/provider"
 
-const SUBCOMMANDS = ["create", "run", "status", "diff", "promote", "destroy", "disable", "enable", "list", "prune", "baseline", "compare", "help"] as const
+const SUBCOMMANDS = ["create", "run", "status", "diff", "promote", "destroy", "disable", "enable", "list", "prune", "baseline", "compare", "analytics", "help"] as const
 
 function listOutput(sandboxes: LabSandbox[]): string {
   if (sandboxes.length === 0) {
@@ -58,6 +59,7 @@ function helpOutput(): string {
     "  prune [days]            Dry-run or remove stale sandboxes, sessions, reports and orphan worktrees",
     "  baseline [selection]    Store the latest successful run as the baseline",
     "  compare [selection]     Compare the latest run against the stored baseline",
+    "  analytics [scope]       Aggregate run and session metrics into JSON and Markdown reports; scope is session, run or all",
     "  list                    List known sandboxes",
     "",
     "Integrity categories: all, unit, integration, property, chaos, concurrency, fuzz, snapshot, install, manual, security, smoke",
@@ -84,6 +86,7 @@ const labTool = tool({
     allowMoved: tool.schema.boolean().optional().describe("Allow promotion when the checkout HEAD moved since create; applies the patch with three-way merge"),
     olderThanDays: tool.schema.number().optional().describe("Retention age in days for prune; defaults to 30"),
     runId: tool.schema.string().optional().describe("Run id; omit to use the latest run in the sandbox"),
+    scope: tool.schema.enum(["session", "run", "all"]).optional().describe("Analytics scope: session, run or all (default: all)"),
   },
   async execute(args, context) {
     try {
@@ -206,6 +209,31 @@ const labTool = tool({
           title: "Lab Disabled",
           output: "The lab kill switch holds, so run is a safe no-op and no step started. Run enable after the user confirms to resume runs.",
           metadata: { safeNoOp: true },
+        }
+      }
+
+      if (subcommand === "analytics") {
+        const scope = (args.scope ?? "all") as LabAnalyticsScope
+        const report = await buildAnalytics(projectRoot, scope)
+        const files = await writeAnalyticsReport(projectRoot, report)
+        return {
+          title: `Lab Analytics: ${scope}`,
+          output: [
+            `Scope: ${scope}`,
+            `Runs: ${report.runs.total} (${report.runs.byStatus.passed} passed, ${report.runs.byStatus.failed} failed, ${report.runs.byStatus.error} error)`,
+            `Sessions: ${report.sessions.total}, checkpoints ${report.sessions.checkpoints}, promotions ${report.sessions.promotions}`,
+            `Estimated context cost: ${report.runs.cost.estimatedTokens} tokens`,
+            "",
+            `Reports: ${files.jsonPath}`,
+            files.markdownPath,
+          ].join("\n"),
+          metadata: {
+            scope,
+            jsonPath: files.jsonPath,
+            markdownPath: files.markdownPath,
+            runs: report.runs.total,
+            sessions: report.sessions.total,
+          },
         }
       }
 

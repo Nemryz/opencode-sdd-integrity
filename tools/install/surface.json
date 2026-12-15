@@ -55,6 +55,7 @@
     "tools/lab/core/baseline.ts",
     "tools/lab/core/cache.ts",
     "tools/lab/core/budget.ts",
+    "tools/lab/core/analytics.ts",
     "tools/lab/core/flakes.ts",
     "tools/shared/state/plan.ts",
     "tools/shared/state/apply.ts",
