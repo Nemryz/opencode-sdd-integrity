@@ -156,6 +156,8 @@ A session keeps verifiable checkpoint history for one sandbox under `.opencode/l
 
 `prune` covers sessions next to sandboxes. It removes expired sessions past the retention age, removes corrupt sessions whose checkpoints fail their integrity check, clears orphan session directories that no registry entry owns, closes sessions whose sandbox died, and appends a `lab_session_pruned` audit event. Sessions live on disk inside `.opencode/lab/` and need no extra tooling to inspect.
 
+Sessions anchor the rest of the lab memory. Provenance ids attach tasks, patches, evidence and promotions to the session that produced them, the evidence graph rebuilds from those sidecars, staleness detection and compaction protect the history over time, and `analytics` reports over it, so the sections below read as one lifecycle rather than separate features.
+
 ## Lazy loading
 
 `tools/lab/core/cache.ts` keeps run summary and run index reads in a process-local map that never persists to disk, so each process re-reads the disk on its own and no cache ever outlives the process. `readRunSummary` and `readRunIndex` serve cached values when present, and `writeRunSummary` invalidates both after writing the summary and its index entry.
