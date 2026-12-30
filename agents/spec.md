@@ -21,6 +21,9 @@ permissions:
   - action: webfetch
     resource: "*"
     effect: allow
+  - action: execute
+    resource: "*"
+    effect: allow
   - action: websearch
     resource: "*"
     effect: allow

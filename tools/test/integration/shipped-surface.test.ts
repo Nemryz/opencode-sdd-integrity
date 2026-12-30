@@ -287,4 +287,13 @@ describe("shipped agents keep a single valid frontmatter block", () => {
       ).not.toBe("---")
     }
   })
+
+  it.skipIf(!hasGit)("lets the spec agent fetch through Code Mode on OpenCode 2.7", async () => {
+    const content = await readRepoFile("agents/spec.md")
+    const lines = content.split(/\r?\n/)
+    const closing = lines.findIndex((line, index) => index > 0 && line.trim() === "---")
+    const frontmatter = lines.slice(1, closing).join("\n")
+    expect(frontmatter).toMatch(/- action: webfetch\n\s+resource: "\*"\n\s+effect: allow/)
+    expect(frontmatter).toMatch(/- action: execute\n\s+resource: "\*"\n\s+effect: allow/)
+  })
 })
