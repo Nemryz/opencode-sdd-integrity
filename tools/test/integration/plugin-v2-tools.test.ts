@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import fs from "node:fs/promises"
 import path from "node:path"
 import os from "node:os"
 import { createTempWorktree, destroyTempWorktree, removeDirWithRetry } from "../helpers/setup"
-import speckitTools, { toPluginContent } from "../../plugins/speckit-tools"
+import speckitStatus from "../../speckit-status"
+import speckitTools, { isControlError, toPluginContent } from "../../plugins/speckit-tools"
 
 type RegisteredTool = {
   name: string
@@ -181,5 +182,48 @@ describe("toPluginContent metadata sanitization", () => {
   it("returns the string form and the metadata-free shape unchanged", () => {
     expect(toPluginContent("plain")).toEqual({ content: "plain" })
     expect(toPluginContent({ output: "only" })).toEqual({ content: "only" })
+  })
+})
+
+describe("V2 adapter control errors", () => {
+  it("recognizes abort, tool and permission failures as control errors", () => {
+    expect(isControlError(new DOMException("cancelled", "AbortError"))).toBe(true)
+    expect(isControlError({ _tag: "Tool.Error", message: "denied" })).toBe(true)
+    expect(isControlError({ _tag: "Permission.BlockedError", message: "denied" })).toBe(true)
+    expect(isControlError(new Error("permission denied"), { aborted: true } as AbortSignal)).toBe(true)
+    expect(isControlError(new Error("ordinary failure"))).toBe(false)
+  })
+
+  it("rethrows an AbortError instead of returning tool content", async () => {
+    const spy = vi.spyOn(speckitStatus, "execute").mockRejectedValue(new DOMException("cancelled", "AbortError"))
+    try {
+      const status = toolNamed(registered, "speckit-status")
+      await expect(status.execute({}, runtimeContext)).rejects.toMatchObject({ name: "AbortError" })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it("rethrows a tagged Tool.Error so the runtime reports the failure", async () => {
+    const failure = { _tag: "Tool.Error", message: "Permission denied: shell" }
+    const spy = vi.spyOn(speckitStatus, "execute").mockRejectedValue(failure)
+    try {
+      const status = toolNamed(registered, "speckit-status")
+      await expect(status.execute({}, runtimeContext)).rejects.toBe(failure)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it("still converts an ordinary error into tool content", async () => {
+    const spy = vi.spyOn(speckitStatus, "execute").mockRejectedValue(new Error("disk full"))
+    try {
+      const status = toolNamed(registered, "speckit-status")
+      const result = await status.execute({}, runtimeContext)
+      expect(result.content).toBe("speckit-status: disk full")
+      expect(result.metadata?.error).toBe("disk full")
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

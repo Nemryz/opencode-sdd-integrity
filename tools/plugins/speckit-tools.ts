@@ -53,6 +53,17 @@ function jsonSafeMetadata(metadata: Record<string, unknown>): Record<string, unk
   }
 }
 
+// Keeps cancellation and permission failures as failures so the runtime can stop or reject the call.
+export function isControlError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true
+  if (error instanceof Error && (error.name === "AbortError" || error.name === "Tool.Error")) return true
+  if (!error || typeof error !== "object") return false
+  const record = error as { _tag?: unknown; name?: unknown; code?: unknown }
+  if (typeof record._tag === "string" && (record._tag === "Tool.Error" || record._tag.startsWith("Permission."))) return true
+  if (record.name === "AbortError" || record.name === "Tool.Error") return true
+  return record.code === "ABORT_ERR"
+}
+
 // Turns a V1 tool result into the structured content the V2 runtime expects.
 export function toPluginContent(result: unknown): { content: string; metadata?: Record<string, unknown> } {
   if (typeof result === "string") return { content: result }
@@ -94,6 +105,7 @@ export default {
               const result = await def.execute(args, toolContext as any)
               return toPluginContent(result)
             } catch (err) {
+              if (isControlError(err, context.signal)) throw err
               const message = err instanceof Error ? err.message : String(err)
               return { content: `${name}: ${message}`, metadata: { error: message } }
             }
