@@ -77,5 +77,15 @@
     "opencode-engram-learning": "1.15.1",
     "typescript": "^6.0.3",
     "vitest": "^4.1.9"
+  },
+  "overrides": {
+    "@opencode-ai/plugin": {
+      "zod": "4.6.7",
+      "effect": "4.2.3",
+      "toml": "5.0.1"
+    },
+    "@opencode-ai/sdk": {
+      "cross-spawn": "8.0.0"
+    }
   }
 }
