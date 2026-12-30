@@ -18,7 +18,7 @@ jobs:
           node-version: 22
 
       - name: Install OpenCode 2
-        run: npm install -g @opencode/cli@2.0.32
+        run: npm install -g @opencode/cli@2.7.0
 
       - name: Run the smoke test
         env:
@@ -45,7 +45,7 @@ jobs:
           node-version: 22
 
       - name: Install OpenCode 2
-        run: npm install -g @opencode/cli@2.0.32
+        run: npm install -g @opencode/cli@2.7.0
 
       - name: Run the smoke test
         env:
