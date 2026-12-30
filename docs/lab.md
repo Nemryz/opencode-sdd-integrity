@@ -33,7 +33,7 @@ The same flow is available through the `speckit-lab` tool:
 
 ## Threat model
 
-The lab assumes the code under test is untrusted but the author's checkout must stay untouched. Every sandbox action is audited, every child process runs a sanitized environment, package lifecycle scripts are disabled, hooks are neutralized, network access is blocked by default, and every path is validated before it is used. The worktree provider is process-level isolation, not kernel-enforced, so only code the reviewer trusts should run inside a sandbox.
+The lab assumes the code under test is untrusted but the author's checkout must stay untouched. Every sandbox action is audited, every child process runs a sanitized environment, package lifecycle scripts are disabled, hooks are neutralized, network access is blocked by default, and every path is validated before it is used. The worktree provider is process-level isolation, not kernel-enforced, so only code the reviewer trusts should run inside a sandbox. Because the worktree lives under `.opencode/lab/sandboxes`, a step can still reach the parent lab state such as `policy.json` through a relative path, and its `.git` file points into the shared repository metadata, so the worktree does not by itself protect lab state or git internals from same-user code; use a kernel provider for suspicious or untrusted work.
 
 ## Providers and the auto policy
 

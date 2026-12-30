@@ -7,6 +7,7 @@ import { collectDiff, promoteDiff, reviewDiff } from "../../lab/core/diff"
 import { readRegistry } from "../../lab/core/registry"
 import { removeWorktree } from "../../lab/core/git"
 import { runLabProcess } from "../../lab/core/runner"
+import { labPolicyFile, setLabDisabled } from "../../lab/core/policy"
 import { runLab } from "../../lab/core/run"
 import { createSandbox, destroySandbox, loadSandbox } from "../../lab/core/sandbox"
 import type { LabAdapter } from "../../lab/core/types"
@@ -76,6 +77,29 @@ describe("lab worktree lifecycle", () => {
     await expect(fs.lstat(sandbox.sandboxRoot)).rejects.toMatchObject({ code: "ENOENT" })
     const registry = await readRegistry(repo)
     expect(registry.sandboxes.find((entry) => entry.id === sandbox.id)?.status).toBe("destroyed")
+  })
+
+  it("lets the worktree reach parent lab state and the shared git metadata", async () => {
+    await setLabDisabled(repo, false)
+    const sandbox = await createSandbox({ projectRoot: repo, adapter: "node" })
+    const policyFromSandbox = path.resolve(sandbox.sandboxRoot, "..", "..", "policy.json")
+    expect(policyFromSandbox).toBe(labPolicyFile(repo))
+    const read = await runLabProcess(
+      process.execPath,
+      ["-e", "process.stdout.write(require('node:fs').readFileSync('../../policy.json', 'utf8'))"],
+      { cwd: sandbox.sandboxRoot, timeoutMs: 5000 },
+    )
+    expect(read.code).toBe(0)
+    expect(read.stdout).toContain('"disabled": false')
+
+    const gitFile = (await fs.readFile(path.join(sandbox.sandboxRoot, ".git"), "utf-8")).trim()
+    expect(gitFile).toMatch(/^gitdir: /)
+    const common = await runLabProcess("git", ["rev-parse", "--git-common-dir"], {
+      cwd: sandbox.sandboxRoot,
+      timeoutMs: 5000,
+    })
+    expect(common.code).toBe(0)
+    expect(path.resolve(sandbox.sandboxRoot, common.stdout.trim())).toBe(path.resolve(repo, ".git"))
   })
 
   it("builds a patch, promotes it into the checkout, and keeps reports separate", async () => {
