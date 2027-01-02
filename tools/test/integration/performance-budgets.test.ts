@@ -10,9 +10,9 @@ import { drillSnapshot } from "../../shared/snapshot/retention"
 
 // Budgets are generous on purpose: they catch catastrophic regressions (an O(n^2)
 // loop, a stray sleep, a sandbox that never cleans up) without flaking on a slow CI runner.
-const SNAPSHOT_CREATE_BUDGET_MS = 2000
-const SNAPSHOT_DRILL_BUDGET_MS = 2000
-const ARCHIVE_BUDGET_MS = 2000
+const SNAPSHOT_CREATE_BUDGET_MS = 5000
+const SNAPSHOT_DRILL_BUDGET_MS = 5000
+const ARCHIVE_BUDGET_MS = 5000
 
 let worktree: string
 

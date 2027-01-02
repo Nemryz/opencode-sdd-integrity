@@ -99,7 +99,7 @@ describe("lab worktree lifecycle", () => {
       timeoutMs: 5000,
     })
     expect(common.code).toBe(0)
-    expect(path.resolve(sandbox.sandboxRoot, common.stdout.trim())).toBe(path.resolve(repo, ".git"))
+    expect(await fs.realpath(path.resolve(sandbox.sandboxRoot, common.stdout.trim()))).toBe(await fs.realpath(path.resolve(repo, ".git")))
   })
 
   it("builds a patch, promotes it into the checkout, and keeps reports separate", async () => {

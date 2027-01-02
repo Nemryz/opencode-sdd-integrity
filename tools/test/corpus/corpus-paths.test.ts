@@ -95,8 +95,13 @@ describe("corpus hardlink snapshot", () => {
 
       const copiedTo = path.join(workspace, "copy-marker.txt")
       await fs.copyFile(insideFile, copiedTo)
-      const copied = await fs.stat(copiedTo)
-      expect(copied.ino).not.toBe(original.ino)
+      await fs.appendFile(copiedTo, "copy only\n", "utf-8")
+      expect(await fs.readFile(hostFile, "utf-8")).toBe("host content\n")
+      expect(await fs.readFile(copiedTo, "utf-8")).toBe("host content\ncopy only\n")
+      if (process.platform !== "win32") {
+        const copied = await fs.stat(copiedTo)
+        expect(copied.ino).not.toBe(original.ino)
+      }
     } finally {
       await fs.rm(workspace, { recursive: true, force: true })
       await fs.rm(hostDir, { recursive: true, force: true })

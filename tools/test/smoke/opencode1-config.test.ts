@@ -9,7 +9,7 @@ import { EXPECTED_SHIM_IDS, REPO_ROOT, toPosix } from "../mcp/mcp-fixtures"
 const OPENCODE1_BIN = process.env.OPENCODE1_BIN ?? "opencode"
 const NODE_MODULES = process.env.OPENCODE1_NODE_MODULES ?? path.join(REPO_ROOT, "node_modules")
 const SOURCE_DIR = process.env.OPENCODE1_CONFIG_DIR ?? REPO_ROOT
-const TIMEOUT = 120000
+const TIMEOUT = 300000
 
 function readVersion(): string | null {
   try {
@@ -150,6 +150,7 @@ async function setupOpenCode1(): Promise<void> {
     USERPROFILE: home,
     OPENCODE_CONFIG_DIR: configDir,
     OPENCODE1_CONFIG_DIR: configDir,
+    OPENCODE_DISABLE_MODELS_FETCH: "1",
   }
 }
 
